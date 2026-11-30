@@ -1,36 +1,58 @@
 pipeline {
     agent any
-    options { disableConcurrentBuilds() }
+    options {
+        disableConcurrentBuilds()
+        timeout(time: 30, unit: 'MINUTES')
+    }
+    environment {
+        SERVER = 'ubuntu@quetzal-vuelos.duckdns.org'
+        APP_URL = 'http://quetzal-vuelos.duckdns.org'
+        COMPOSE = 'docker compose -p reservavuelos -f docker-compose.aws.yml --env-file ~/reservavuelos/.env'
+    }
     stages {
         stage('Checkout') {
-            steps { checkout scm }
-        }
-        stage('Construir imagenes') {
-            steps { bat 'docker compose -p reservavuelos build' }
-        }
-        stage('Desplegar') {
             steps {
-                bat 'docker compose -p reservavuelos up -d'
+                checkout scm
+                script {
+                    env.DEPLOY_COMMIT = bat(returnStdout: true, script: '@git rev-parse HEAD').trim()
+                    if (!env.DEPLOY_COMMIT) {
+                        error('No se pudo obtener el commit a desplegar')
+                    }
+                }
+            }
+        }
+        stage('Desplegar en AWS') {
+            steps {
+                withCredentials([file(credentialsId: 'aws-ssh-key', variable: 'KEY')]) {
+                    bat '''
+                        for /f "delims=" %%i in ('whoami') do icacls "%KEY%" /inheritance:r /grant:r "%%i:R"
+                        "C:\\Windows\\System32\\OpenSSH\\ssh.exe" -i "%KEY%" -o StrictHostKeyChecking=accept-new -o BatchMode=yes %SERVER% "cd ~/app && git fetch origin && git checkout --force --detach %DEPLOY_COMMIT% && %COMPOSE% up -d --build"
+                    '''
+                }
             }
         }
         stage('Verificar despliegue') {
             steps {
-                bat 'docker compose -p reservavuelos ps'
                 retry(30) {
                     sleep time: 5, unit: 'SECONDS'
-                    bat 'curl.exe -f -s -o NUL http://localhost:8088'
-                    bat 'curl.exe -f -s -o NUL http://localhost:8088/api/health'
+                    bat 'curl.exe -f -s -o NUL %APP_URL%'
+                    bat 'curl.exe -f -s -o NUL %APP_URL%/api/health'
                 }
             }
         }
     }
     post {
         success {
-            slackSend(color: 'good', message: "Despliegue exitoso: ${env.JOB_NAME} #${env.BUILD_NUMBER} (${env.BUILD_URL})")
+            slackSend(color: 'good', message: "Despliegue exitoso en AWS: ${env.JOB_NAME} #${env.BUILD_NUMBER} (${env.BUILD_URL})")
         }
         failure {
-            slackSend(color: 'danger', message: "Despliegue fallido: ${env.JOB_NAME} #${env.BUILD_NUMBER} (${env.BUILD_URL})")
-            bat 'docker compose -p reservavuelos logs --tail 40'
+            slackSend(color: 'danger', message: "Despliegue fallido en AWS: ${env.JOB_NAME} #${env.BUILD_NUMBER} (${env.BUILD_URL})")
+            withCredentials([file(credentialsId: 'aws-ssh-key', variable: 'KEY')]) {
+                bat(returnStatus: true, script: '''
+                    for /f "delims=" %%i in ('whoami') do icacls "%KEY%" /inheritance:r /grant:r "%%i:R"
+                    "C:\\Windows\\System32\\OpenSSH\\ssh.exe" -i "%KEY%" -o StrictHostKeyChecking=accept-new -o BatchMode=yes %SERVER% "cd ~/app && %COMPOSE% logs --tail 40"
+                ''')
+            }
         }
     }
 }
