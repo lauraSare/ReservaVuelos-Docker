@@ -5,6 +5,11 @@ pipeline {
         stage('Checkout') {
             steps { checkout scm }
         }
+        stage('Escaneo de secretos') {
+            steps {
+                bat 'docker run --rm -v "%WORKSPACE%:/repo" zricethezav/gitleaks:latest git --redact --no-banner -v /repo'
+            }
+        }
         stage('Instalar dependencias') {
             steps {
                 dir('backend') { bat 'npm ci' }
