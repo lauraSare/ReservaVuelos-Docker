@@ -15,6 +15,16 @@ pipeline {
                 dir('backend') { bat 'npm ci' }
             }
         }
+        stage('Escaneo de dependencias') {
+            steps {
+                catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
+                    dir('backend') { bat 'npm audit --omit=dev --audit-level=high' }
+                }
+                catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
+                    dir('frontend') { bat 'npm audit --omit=dev --audit-level=high' }
+                }
+            }
+        }
         stage('Pruebas') {
             steps {
                 dir('backend') { bat 'npm test' }
