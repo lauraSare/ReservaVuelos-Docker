@@ -1,0 +1,7 @@
+# Hallazgos conocidos del commit 8049c6d (10 sep 2026)
+# SESSION_SECRET y RECAPTCHA_SECRET viejos de docker-compose.yml: riesgo aceptado, rotar despues de la demo
+8049c6d0982163ce49e5effa4952815912ce3c89:docker-compose.yml:generic-api-key:23
+8049c6d0982163ce49e5effa4952815912ce3c89:docker-compose.yml:generic-api-key:24
+# data-sitekey de reCAPTCHA: clave publica por diseno (falso positivo)
+8049c6d0982163ce49e5effa4952815912ce3c89:frontend/src/views/Login.vue:generic-api-key:76
+8049c6d0982163ce49e5effa4952815912ce3c89:frontend/src/views/Registro.vue:generic-api-key:186

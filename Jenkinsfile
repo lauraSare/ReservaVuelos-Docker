@@ -5,14 +5,29 @@ pipeline {
         stage('Checkout') {
             steps { checkout scm }
         }
+        stage('Escaneo de secretos') {
+            steps {
+                bat 'docker run --rm -v "%WORKSPACE%:/repo" zricethezav/gitleaks:latest git --redact --no-banner -v /repo'
+            }
+        }
         stage('Instalar dependencias') {
             steps {
-                dir('backend') { sh 'npm ci' }
+                dir('backend') { bat 'npm ci' }
+            }
+        }
+        stage('Escaneo de dependencias') {
+            steps {
+                catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
+                    dir('backend') { bat 'npm audit --omit=dev --audit-level=high' }
+                }
+                catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
+                    dir('frontend') { bat 'npm audit --omit=dev --audit-level=high' }
+                }
             }
         }
         stage('Pruebas') {
             steps {
-                dir('backend') { sh 'npm test' }
+                dir('backend') { bat 'npm test' }
             }
         }
         stage('Analisis SonarQube') {
@@ -20,7 +35,7 @@ pipeline {
                 script {
                     def scannerHome = tool 'SonarScanner'
                     withSonarQubeEnv('SonarQube') {
-                        sh "${scannerHome}/bin/sonar-scanner"
+                        bat "\"${scannerHome}\\bin\\sonar-scanner.bat\""
                     }
                 }
             }
@@ -28,10 +43,10 @@ pipeline {
     }
     post {
         success {
-            slackSend(channel: '#ci-jenkins', color: 'good', message: "Build exitoso: ${env.JOB_NAME} #${env.BUILD_NUMBER} (${env.BUILD_URL})")
+            slackSend(color: 'good', message: "Build exitoso: ${env.JOB_NAME} #${env.BUILD_NUMBER} (${env.BUILD_URL})")
         }
         failure {
-            slackSend(channel: '#ci-jenkins', color: 'danger', message: "Build fallido: ${env.JOB_NAME} #${env.BUILD_NUMBER} (${env.BUILD_URL})")
+            slackSend(color: 'danger', message: "Build fallido: ${env.JOB_NAME} #${env.BUILD_NUMBER} (${env.BUILD_URL})")
         }
     }
 }
