@@ -29,7 +29,8 @@ spec:
     spec:
       containers:
         - name: mysql
-          image: laurasaree/reservavuelos-db:v2
+          image: reservavuelos-db:IMAGE_TAG
+          imagePullPolicy: Never
           ports:
             - containerPort: 3306
           env:
