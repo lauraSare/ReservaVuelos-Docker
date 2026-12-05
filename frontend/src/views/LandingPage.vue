@@ -149,7 +149,7 @@
         <!-- Features -->
         <section class="features">
             <div class="container">
-                <h2 class="section-title animate-fade-up">¿Por qué elegir Quetzal?</h2>
+                <h2 class="section-title animate-fade-up">¿Por qué volar con Quetzal?</h2>
                 <div class="features-grid">
                     <div class="feature-card animate-fade-up" v-for="(feature, i) in features" :key="feature.title"
                         :style="`--delay: ${0.1 * i}s`">
