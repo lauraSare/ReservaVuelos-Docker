@@ -7,7 +7,6 @@ pipeline {
     environment {
         SERVER = 'ubuntu@quetzal-vuelos.duckdns.org'
         APP_URL = 'http://quetzal-vuelos.duckdns.org'
-        COMPOSE = 'docker compose -p reservavuelos -f docker-compose.aws.yml --env-file ~/reservavuelos/.env'
     }
     stages {
         stage('Checkout') {
@@ -21,12 +20,12 @@ pipeline {
                 }
             }
         }
-        stage('Desplegar en AWS') {
+        stage('Desplegar en Kubernetes (AWS)') {
             steps {
                 withCredentials([file(credentialsId: 'aws-ssh-key', variable: 'KEY')]) {
                     bat '''
                         for /f "delims=" %%i in ('whoami') do icacls "%KEY%" /inheritance:r /grant:r "%%i:R"
-                        "C:\\Windows\\System32\\OpenSSH\\ssh.exe" -i "%KEY%" -o StrictHostKeyChecking=accept-new -o BatchMode=yes %SERVER% "cd ~/app && git fetch origin && git checkout --force --detach %DEPLOY_COMMIT% && %COMPOSE% up -d --build"
+                        "C:\\Windows\\System32\\OpenSSH\\ssh.exe" -i "%KEY%" -o StrictHostKeyChecking=accept-new -o BatchMode=yes %SERVER% "cd ~/app && git fetch origin && git checkout --force --detach %DEPLOY_COMMIT% && bash deploy/k8s-deploy.sh"
                     '''
                 }
             }
@@ -43,14 +42,14 @@ pipeline {
     }
     post {
         success {
-            slackSend(color: 'good', message: "Despliegue exitoso en AWS: ${env.JOB_NAME} #${env.BUILD_NUMBER} (${env.BUILD_URL})")
+            slackSend(color: 'good', message: "Despliegue exitoso en Kubernetes (AWS): ${env.JOB_NAME} #${env.BUILD_NUMBER} (${env.BUILD_URL})")
         }
         failure {
-            slackSend(color: 'danger', message: "Despliegue fallido en AWS: ${env.JOB_NAME} #${env.BUILD_NUMBER} (${env.BUILD_URL})")
+            slackSend(color: 'danger', message: "Despliegue fallido en Kubernetes (AWS): ${env.JOB_NAME} #${env.BUILD_NUMBER} (${env.BUILD_URL})")
             withCredentials([file(credentialsId: 'aws-ssh-key', variable: 'KEY')]) {
                 bat(returnStatus: true, script: '''
                     for /f "delims=" %%i in ('whoami') do icacls "%KEY%" /inheritance:r /grant:r "%%i:R"
-                    "C:\\Windows\\System32\\OpenSSH\\ssh.exe" -i "%KEY%" -o StrictHostKeyChecking=accept-new -o BatchMode=yes %SERVER% "cd ~/app && %COMPOSE% logs --tail 40"
+                    "C:\\Windows\\System32\\OpenSSH\\ssh.exe" -i "%KEY%" -o StrictHostKeyChecking=accept-new -o BatchMode=yes %SERVER% "kubectl -n reservavuelos get pods; kubectl -n reservavuelos logs deployment/backend --tail 40"
                 ''')
             }
         }
